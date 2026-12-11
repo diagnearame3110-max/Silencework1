@@ -200,7 +200,12 @@
         showAppView();
         return;
       } catch (err) {
-        errBox.textContent = 'Identifiants incorrects ou utilisateur inexistant.';
+        const msg = String(err && (err.message || err) || '');
+        if (/fetch|network|failed|load failed|enotfound/i.test(msg)) {
+          errBox.textContent = 'Impossible de joindre Supabase : votre projet est probablement en pause. Réactivez-le sur supabase.com/dashboard puis réessayez.';
+        } else {
+          errBox.textContent = 'Identifiants incorrects ou utilisateur inexistant.';
+        }
         errBox.style.display = 'block';
         $('btnSignIn').disabled = false;
         $('btnSignIn').textContent = 'Se connecter';
