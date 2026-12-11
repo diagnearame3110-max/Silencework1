@@ -533,8 +533,9 @@
     const navItem = document.querySelector(`.sidebar-nav [data-nav="${viewName}"]`);
     if (navItem) navItem.classList.add('active');
 
-    // Fermer le menu mobile si ouvert
+    // Fermer le menu mobile si ouvert et revenir en haut de page
     closeMobileSidebar();
+    window.scrollTo(0, 0);
 
     if (viewName === 'dashboard') {
       $('viewDashboard').style.display = 'block';
@@ -569,13 +570,18 @@
 
   // Mobile drawer
   const burgerBtn = $('burgerBtn');
+  const btnCloseSidebar = $('btnCloseSidebar');
   const sidebar = $('sidebar');
   const overlay = $('sidebarOverlay');
   if (burgerBtn) {
     burgerBtn.addEventListener('click', () => {
-      sidebar.classList.toggle('open');
-      overlay.classList.toggle('open');
+      const isOpen = sidebar.classList.toggle('open');
+      overlay.classList.toggle('open', isOpen);
+      document.body.style.overflow = isOpen ? 'hidden' : '';
     });
+  }
+  if (btnCloseSidebar) {
+    btnCloseSidebar.addEventListener('click', closeMobileSidebar);
   }
   if (overlay) {
     overlay.addEventListener('click', closeMobileSidebar);
@@ -583,6 +589,7 @@
   function closeMobileSidebar() {
     if (sidebar) sidebar.classList.remove('open');
     if (overlay) overlay.classList.remove('open');
+    document.body.style.overflow = '';
   }
 
   // --- TABLEAU DE BORD (DASHBOARD) ---
@@ -609,10 +616,10 @@
             <tbody>
               ${latest.map(cmd => `
                 <tr style="cursor:pointer" onclick="window.viewOrderDetail('${cmd.id}')">
-                  <td><strong>${cmd.numero}</strong></td>
-                  <td>${cmd.client_nom}</td>
-                  <td>${formatMoney(cmd.total)}</td>
-                  <td><span class="badge badge-order-${cmd.statut}">${cmd.statut}</span></td>
+                  <td data-label="Commande"><strong>${cmd.numero}</strong></td>
+                  <td data-label="Client">${cmd.client_nom}</td>
+                  <td data-label="Montant"><strong>${formatMoney(cmd.total)}</strong></td>
+                  <td data-label="Statut"><span class="badge badge-order-${cmd.statut}">${cmd.statut}</span></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -749,16 +756,16 @@
             <div>${p.nom}</div>
             <div class="prod-sub">${p.couleurs ? p.couleurs.length : 0} couleur${p.couleurs && p.couleurs.length > 1 ? 's' : ''}</div>
           </td>
-          <td>
+          <td data-label="Catégorie">
             <span class="badge badge-cat">${p.cat || 'Non classé'}</span>
           </td>
-          <td>
+          <td data-label="Prix">
             <div class="price-display">
               ${isPromo ? `<span class="price-strike">${formatMoney(p.ancien)}</span>` : ''}
               <span>${formatMoney(p.prix)}</span>
             </div>
           </td>
-          <td>
+          <td data-label="Disponibilité">
             ${isOutOfStock ? `
               <span class="badge badge-rupture">
                 <span class="badge-dot"></span>
@@ -771,7 +778,7 @@
               </span>
             `}
           </td>
-          <td>
+          <td class="actions-cell">
             <div class="row-actions">
               <a href="index.html#/produit/${p.id}/0" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" title="Voir sur la boutique">
                 Voir
@@ -973,7 +980,7 @@
       <div class="color-row-card">
         <div class="color-swatch-picker">
           <input type="color" class="color-input-circle" value="${c.hex.length === 4 ? c.hex + c.hex.slice(1) : c.hex}" data-color-idx="${i}" data-field="hex" title="Choisir la teinte">
-          <input type="text" class="form-input" style="width:140px" value="${escapeHtml(c.nom)}" data-color-idx="${i}" data-field="nom" placeholder="Nom de couleur">
+          <input type="text" class="form-input color-name-input" value="${escapeHtml(c.nom)}" data-color-idx="${i}" data-field="nom" placeholder="Nom de couleur">
         </div>
         <div style="font-size:12px;color:var(--text-muted);margin-left:auto">
           ${c.img ? c.img.length : 0} photo${c.img && c.img.length > 1 ? 's' : ''}
@@ -1084,14 +1091,14 @@
 
         rowsHtml += `
           <tr>
-            <td>
+            <td data-label="Couleur">
               <div style="display:flex;align-items:center;gap:8px">
                 <span class="color-dot" style="background:${c.hex}"></span>
                 <strong>${c.nom}</strong>
               </div>
             </td>
-            <td><strong>Taille ${t}</strong></td>
-            <td>
+            <td data-label="Taille"><strong>Taille ${t}</strong></td>
+            <td data-label="Stock" class="stock-stepper-cell">
               <div class="stock-stepper">
                 <button type="button" class="stepper-btn out" onclick="window.adjustStock(${ci}, '${t}', -1)" title="Retirer 1 du stock">
                   − Sortie
@@ -1102,13 +1109,13 @@
                 </button>
               </div>
             </td>
-            <td>
-              <div style="display:flex;gap:4px">
+            <td data-label="Rapide">
+              <div style="display:flex;gap:6px">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="window.adjustStock(${ci}, '${t}', 5)">+5</button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="window.adjustStock(${ci}, '${t}', 10)">+10</button>
               </div>
             </td>
-            <td>
+            <td data-label="État">
               ${isRupture ? `
                 <span class="badge badge-rupture">
                   <span class="badge-dot"></span> Rupture
@@ -1587,16 +1594,18 @@
       const dateStr = new Date(cmd.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       return `
         <tr>
-          <td><small style="color:var(--text-muted)">${dateStr}</small></td>
-          <td><strong>${cmd.numero}</strong></td>
-          <td>
-            <strong>${cmd.client_nom}</strong>
-            <div style="font-size:12px;color:var(--text-muted)">${cmd.client_adresse}</div>
+          <td data-label="Date"><small style="color:var(--text-muted)">${dateStr}</small></td>
+          <td data-label="N° Commande"><strong>${cmd.numero}</strong></td>
+          <td data-label="Client">
+            <div class="order-client-cell">
+              <strong>${cmd.client_nom}</strong>
+              <div style="font-size:12px;color:var(--text-muted)">${cmd.client_adresse}</div>
+            </div>
           </td>
-          <td>${cmd.client_tel}</td>
-          <td><strong>${formatMoney(cmd.total)}</strong></td>
-          <td><span class="badge badge-order-${cmd.statut}">${cmd.statut}</span></td>
-          <td>
+          <td data-label="Téléphone">${cmd.client_tel}</td>
+          <td data-label="Montant"><strong>${formatMoney(cmd.total)}</strong></td>
+          <td data-label="Statut"><span class="badge badge-order-${cmd.statut}">${cmd.statut}</span></td>
+          <td class="actions-cell">
             <div class="row-actions">
               <button type="button" class="btn btn-secondary btn-sm" onclick="window.viewOrderDetail('${cmd.id}')">
                 Voir
@@ -1691,13 +1700,13 @@
       const attachedCount = STATE.produits.filter(p => p.cat === cat).length;
       return `
         <tr>
-          <td>
+          <td data-label="Catégorie">
             <strong>${cat}</strong>
           </td>
-          <td>
+          <td data-label="Produits">
             <span class="badge badge-cat">${attachedCount} produit${attachedCount > 1 ? 's' : ''}</span>
           </td>
-          <td>
+          <td class="actions-cell">
             <div class="row-actions">
               <button type="button" class="btn btn-secondary btn-sm" onclick="window.renameCategory(${i})">
                 Renommer
